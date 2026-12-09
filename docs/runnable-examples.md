@@ -1,0 +1,54 @@
+# Runnable part-one examples
+
+The 9 December 2026 audit found four notebooks, no automated checks, and no open
+PRs or issues. Baseline: `66dd7917d036ef609b8a78e9be6e4d300f572faf`.
+The next useful step is a repeatable execution path through the existing subject
+matter. Historical notebooks are preserved; this milestone does not certify their
+old captured results or unpinned installation cells.
+
+The package separates numerical kernels, host validation, and the file CLI.
+Grid-stride addition deliberately caps the block count so large arrays exercise
+multiple indices per thread. Image contrast maps columns to CUDA's x coordinate
+and rows to y; explicit bounds handle partial tiles. Device-to-host copies complete
+the work before returning. Inputs are finite float32 values; image values are
+normalized to [0, 1]. Both APIs accept non-contiguous views by making contiguous
+host copies and preserve the caller's input. Vector addition follows float32
+arithmetic, including overflow for extreme finite operands.
+
+The CLI loads NumPy arrays with pickling disabled and creates a new output file.
+It rejects invalid input and existing destinations. Backend selection occurs before
+Numba import: `--simulate` is explicit and there is no automatic GPU fallback.
+The Python API follows `NUMBA_ENABLE_CUDASIM` set before import.
+
+## Verification boundaries
+
+NumPy provides an independent numerical oracle. Tests cover empty and one-element
+vectors, partial blocks, forced grid strides, strided inputs, rectangular and empty
+images, partial tiles, gain limits, malformed input, nonfinite values, launch
+parameter limits, real file output, preservation of inputs and existing outputs.
+The same numerical suite runs on a local GPU; an additional CLI test requires its
+backend report to be CUDA. Hosted Windows/Linux CI uses the CPU simulator across
+Python 3.12 and 3.14. Simulator execution is not device compilation or a benchmark.
+
+The dependencies are pinned in `uv.lock`; CUDA toolkit wheels are an optional
+`gpu` extra. This keeps simulator CI independent of an installed driver/toolkit.
+The project adds no telemetry and performs no device configuration changes.
+
+Actual GPU compilation exposed a `numba-cuda` 0.30.4 reference to `numpy.row_stack`,
+which is absent from NumPy 2.5.5. The lock therefore uses NumPy 2.3.5 rather than
+claiming the newest resolvable dependency combination is supported. Log contrast
+uses `log1p(pixel) / log(2)` to preserve small normalized values instead of losing
+precision in float32 `1 + pixel`. Mypy checks the host and CLI; CUDA intrinsics are
+checked by Numba's device compiler and the numerical tests.
+
+Direction sources, checked 9 December 2026:
+
+- [NVIDIA installation guidance](https://nvidia.github.io/numba-cuda/user/installation.html)
+  identifies the maintained package, toolkit dependencies and driver requirements.
+- [CUDA simulator documentation](https://nvidia.github.io/numba-cuda/user/simulator.html)
+  explains how to select simulation and why it does not substitute for GPU checks.
+
+Next candidates are a tested shared-memory reduction from part two and deliberate
+kernel timing that separates compilation, transfers, and device execution. Neither
+is included in the current milestone. The repository currently has no license file;
+choosing redistribution terms remains an owner decision.
