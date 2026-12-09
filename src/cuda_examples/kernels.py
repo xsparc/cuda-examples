@@ -1,0 +1,76 @@
+"""Grid-stride addition and normalized-image log contrast from notebook part one."""
+
+import math
+from typing import no_type_check
+
+import numpy as np
+from numba import cuda
+from numpy.typing import NDArray
+
+FloatArray = NDArray[np.float32]
+
+
+@cuda.jit
+@no_type_check  # CUDA intrinsics are typed by the device compiler, not mypy.
+def _add(a, b, out):
+    for i in range(cuda.grid(1), a.size, cuda.gridsize(1)):
+        out[i] = a[i] + b[i]
+
+
+@cuda.jit
+@no_type_check  # CUDA intrinsics are typed by the device compiler, not mypy.
+def _log_contrast(image, gain, out):
+    column, row = cuda.grid(2)
+    if row < image.shape[0] and column < image.shape[1]:
+        out[row, column] = gain * math.log1p(image[row, column]) / math.log(2.0)
+
+
+def _input(array: FloatArray, dimensions: int) -> FloatArray:
+    if (
+        not isinstance(array, np.ndarray)
+        or array.dtype != np.float32
+        or array.ndim != dimensions
+    ):
+        raise ValueError(f"expected a {dimensions}D float32 array")
+    if not np.isfinite(array).all():
+        raise ValueError("inputs must contain finite values")
+    return np.ascontiguousarray(array)
+
+
+def add_arrays(
+    a: FloatArray, b: FloatArray, *, threads: int = 128, max_blocks: int = 32
+) -> FloatArray:
+    """Add vectors using grid-stride traversal, including partial and empty grids."""
+    a, b = _input(a, 1), _input(b, 1)
+    if a.shape != b.shape:
+        raise ValueError("vector shapes must match")
+    if type(threads) is not int or not 1 <= threads <= 256:
+        raise ValueError("threads must be an integer between 1 and 256")
+    if type(max_blocks) is not int or not 1 <= max_blocks <= 65535:
+        raise ValueError("max_blocks must be an integer between 1 and 65535")
+    if not a.size:
+        return np.empty_like(a)
+    device_a, device_b = cuda.to_device(a), cuda.to_device(b)
+    output = cuda.device_array_like(device_a)
+    blocks = min(max_blocks, (a.size + threads - 1) // threads)
+    _add[blocks, threads](device_a, device_b, output)
+    # The synchronous copy also surfaces device execution failures to the caller.
+    return output.copy_to_host()
+
+
+def log_contrast(image: FloatArray, gain: float = 1.0) -> FloatArray:
+    """Apply gain * log2(1 + pixel) to a normalized grayscale float32 image."""
+    image = _input(image, 2)
+    if np.any(image < 0) or np.any(image > 1):
+        raise ValueError("image values must be between zero and one")
+    if not math.isfinite(gain) or not 0 <= gain <= float(np.finfo(np.float32).max):
+        raise ValueError(
+            "gain must be finite, nonnegative and representable as float32"
+        )
+    if not image.size:
+        return np.empty_like(image)
+    device_image = cuda.to_device(image)
+    output = cuda.device_array_like(device_image)
+    blocks = ((image.shape[1] + 7) // 8, (image.shape[0] + 7) // 8)
+    _log_contrast[blocks, (8, 8)](device_image, np.float32(gain), output)
+    return output.copy_to_host()

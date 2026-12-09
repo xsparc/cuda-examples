@@ -1,0 +1,74 @@
+import numpy as np
+import pytest
+
+from cuda_examples.kernels import add_arrays, log_contrast
+
+
+@pytest.mark.parametrize("size", [0, 1, 31, 32, 33, 257])
+def test_vector_grid_stride_and_partial_blocks(size: int) -> None:
+    a = np.linspace(-1, 1, size, dtype=np.float32)
+    b = np.linspace(2, 3, size, dtype=np.float32)
+    expected = a + b
+    result = add_arrays(a, b, threads=32, max_blocks=1)
+    np.testing.assert_allclose(result, expected, rtol=1e-6, atol=1e-7)
+    assert result.dtype == np.float32
+    np.testing.assert_array_equal(a, np.linspace(-1, 1, size, dtype=np.float32))
+
+
+def test_strided_input_and_no_mutation() -> None:
+    base = np.arange(40, dtype=np.float32)
+    view = base[::2]
+    np.testing.assert_array_equal(add_arrays(view, view), view * 2)
+    np.testing.assert_array_equal(base, np.arange(40, dtype=np.float32))
+
+
+@pytest.mark.parametrize("shape", [(0, 4), (3, 0), (1, 1), (3, 5), (17, 19)])
+def test_image_rows_columns_and_partial_tiles(shape: tuple[int, int]) -> None:
+    image = np.linspace(0, 1, shape[0] * shape[1], dtype=np.float32).reshape(shape)
+    original = image.copy()
+    for gain in (0.0, 1.0, 2.0):
+        result = log_contrast(image, gain)
+        # Independent float64 reference avoids sharing GPU implementation rounding.
+        expected = gain * np.log2(1.0 + image.astype(np.float64))
+        np.testing.assert_allclose(result, expected, rtol=2e-6, atol=1e-7)
+        assert result.shape == shape and result.dtype == np.float32
+    np.testing.assert_array_equal(image, original)
+
+
+@pytest.mark.parametrize("kind", ["shape", "dtype", "rank", "nan", "infinity"])
+def test_rejects_invalid_vectors_before_launch(kind: str) -> None:
+    a = np.ones(3, dtype=np.float32)
+    bad = {
+        "shape": np.ones(4, dtype=np.float32),
+        "dtype": np.ones(3, dtype=np.float64),
+        "rank": np.ones((1, 3), dtype=np.float32),
+        "nan": np.array([1, np.nan, 1], dtype=np.float32),
+        "infinity": np.array([1, np.inf, 1], dtype=np.float32),
+    }[kind]
+    with pytest.raises(ValueError):
+        add_arrays(a, bad)  # type: ignore[arg-type]  # Deliberately invalid dtype/rank.
+
+
+@pytest.mark.parametrize(
+    "threads,blocks", [(0, 1), (257, 1), (True, 1), (32, 0), (32, 65536)]
+)
+def test_rejects_invalid_launch_sizes(threads: int, blocks: int) -> None:
+    with pytest.raises(ValueError):
+        add_arrays(
+            np.ones(1, dtype=np.float32),
+            np.ones(1, dtype=np.float32),
+            threads=threads,
+            max_blocks=blocks,
+        )
+
+
+@pytest.mark.parametrize("gain", [-1, float("nan"), float("inf"), 1e100])
+def test_rejects_invalid_contrast_gain(gain: float) -> None:
+    with pytest.raises(ValueError):
+        log_contrast(np.zeros((2, 3), dtype=np.float32), gain)
+
+
+@pytest.mark.parametrize("pixel", [-0.1, 1.1, float("nan")])
+def test_rejects_non_normalized_images(pixel: float) -> None:
+    with pytest.raises(ValueError):
+        log_contrast(np.array([[pixel]], dtype=np.float32))
