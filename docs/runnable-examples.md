@@ -30,8 +30,10 @@ The same numerical suite runs on a local GPU; an additional CLI test requires it
 backend report to be CUDA. Hosted Windows/Linux CI uses the CPU simulator across
 Python 3.12 and 3.14. Simulator execution is not device compilation or a benchmark.
 
-The dependencies are pinned in `uv.lock`; CUDA toolkit wheels are an optional
-`gpu` extra. This keeps simulator CI independent of an installed driver/toolkit.
+The dependencies are pinned in `uv.lock`; CUDA compiler wheels are an optional
+`gpu` extra. The small CUDA runtime library wheel is a base dependency because
+Numba CUDA 0.30.4 queries its runtime version even when importing the simulator.
+This keeps simulator CI independent of a separately installed driver/toolkit.
 The project adds no telemetry and performs no device configuration changes.
 
 Actual GPU compilation exposed a `numba-cuda` 0.30.4 reference to `numpy.row_stack`,

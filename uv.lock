@@ -134,6 +134,7 @@ source = { editable = "." }
 dependencies = [
     { name = "numba-cuda" },
     { name = "numpy" },
+    { name = "nvidia-cuda-runtime" },
 ]
 
 [package.optional-dependencies]
@@ -153,6 +154,7 @@ requires-dist = [
     { name = "numba-cuda", specifier = "==0.30.4" },
     { name = "numba-cuda", extras = ["cu13"], marker = "extra == 'gpu'", specifier = "==0.30.4" },
     { name = "numpy", specifier = "==2.3.5" },
+    { name = "nvidia-cuda-runtime", specifier = "==13.5.76" },
 ]
 provides-extras = ["gpu"]
 
