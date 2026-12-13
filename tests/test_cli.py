@@ -75,3 +75,30 @@ def test_cli_gpu_is_explicit(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["backend"] == "cuda"
     np.testing.assert_array_equal(np.load(output), np.full(33, 2, dtype=np.float32))
+
+
+def test_bounded_npy_loader(tmp_path: Path) -> None:
+    from cuda_examples.cli import MAX_ELEMENTS, load_array
+
+    path = tmp_path / "input.npy"
+    data = np.asfortranarray(np.arange(6, dtype=np.float32).reshape(2, 3))
+    with path.open("wb") as handle:
+        np.lib.format.write_array(handle, data, version=(2, 0))
+    np.testing.assert_array_equal(load_array(path), data)
+    raw = path.read_bytes()
+    for payload in (raw[:-1], raw + b"x"):
+        path.write_bytes(payload)
+        with pytest.raises(ValueError, match="payload"):
+            load_array(path)
+    for shape in [(MAX_ELEMENTS + 1,), (0, MAX_ELEMENTS + 1), (4097, 4096)]:
+        with path.open("wb") as handle:
+            np.lib.format.write_array_header_1_0(
+                handle,
+                {
+                    "descr": "<f4",
+                    "shape": shape,
+                    "fortran_order": False,
+                },
+            )
+        with pytest.raises(ValueError, match="bounded"):
+            load_array(path)

@@ -72,3 +72,10 @@ def test_rejects_invalid_contrast_gain(gain: float) -> None:
 def test_rejects_non_normalized_images(pixel: float) -> None:
     with pytest.raises(ValueError):
         log_contrast(np.array([[pixel]], dtype=np.float32))
+
+
+def test_reversed_singleton_transfer() -> None:
+    value = np.array([1], dtype=np.float32)[::-1]
+    assert value.strides[0] < 0
+    np.testing.assert_array_equal(add_arrays(value, value), [2])
+    np.testing.assert_array_equal(log_contrast(value.reshape(1, 1)[:, ::-1]), [[1]])

@@ -34,7 +34,8 @@ def _input(array: FloatArray, dimensions: int) -> FloatArray:
         raise ValueError(f"expected a {dimensions}D float32 array")
     if not np.isfinite(array).all():
         raise ValueError("inputs must contain finite values")
-    return np.ascontiguousarray(array)
+    # A singleton view can be C-contiguous with a negative stride.
+    return array.copy(order="C")
 
 
 def add_arrays(

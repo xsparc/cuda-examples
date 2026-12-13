@@ -54,3 +54,11 @@ Next candidates are a tested shared-memory reduction from part two and deliberat
 kernel timing that separates compilation, transfers, and device execution. Neither
 is included in the current milestone. The repository currently has no license file;
 choosing redistribution terms remains an owner decision.
+
+## Input limits
+
+Each CLI input is a single native float32 NPY v1 or v2 vector or image
+with at most 16,777,216 elements and no larger individual dimension.
+The loader checks the header against the exact byte count before a CUDA
+transfer. It preserves Fortran order and refuses trailing data and archives.
+The kernels pack even reversed one-element views into positive-stride storage.

@@ -61,3 +61,8 @@ The same suite then compiles and executes on the device, including a CUDA CLI te
 CI runs the simulator on Windows/Linux with Python 3.12 and 3.14.
 
 [Architecture, evidence and next milestones](docs/runnable-examples.md).
+
+## Shared memory lab
+
+[Multiply two rectangular matrices](python/matmul/README.md) on a CUDA GPU
+or in the CPU simulator. Try dimensions that cross a tile boundary.

@@ -1,22 +1,46 @@
 """Run a real .npy input through an explicitly selected GPU or simulator backend."""
 
 import argparse
+import io
 import json
+import math
 import os
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
+MAX_ELEMENTS = 16_777_216
+
 
 def load_array(path: Path) -> NDArray[np.float32]:
-    data = np.load(path, allow_pickle=False)
-    if isinstance(data, np.lib.npyio.NpzFile):
-        data.close()
+    limit = 4 * MAX_ELEMENTS + 16384
+    with path.open("rb") as source:
+        data = source.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("array file exceeds input budget")
+    if data.startswith(b"PK"):
         raise ValueError("expected one .npy array, not a .npz archive")
-    if not isinstance(data, np.ndarray) or data.dtype != np.float32:
-        raise ValueError("expected a float32 .npy array")
-    return data
+    stream = io.BytesIO(data)
+    version = np.lib.format.read_magic(stream)
+    if version == (1, 0):
+        shape, fortran, dtype = np.lib.format.read_array_header_1_0(stream)
+    elif version == (2, 0):
+        shape, fortran, dtype = np.lib.format.read_array_header_2_0(stream)
+    else:
+        raise ValueError("expected NPY version 1 or 2")
+    if (
+        dtype != np.float32
+        or len(shape) not in (1, 2)
+        or any(type(d) is not int or not 0 <= d <= MAX_ELEMENTS for d in shape)
+        or math.prod(shape) > MAX_ELEMENTS
+    ):
+        raise ValueError("expected a bounded float32 vector or image")
+    if len(data) - stream.tell() != 4 * math.prod(shape):
+        raise ValueError("array payload size differs from header")
+    return np.frombuffer(data, dtype=np.float32, offset=stream.tell()).reshape(
+        shape, order="F" if fortran else "C"
+    )
 
 
 def main() -> int:
