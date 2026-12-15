@@ -45,7 +45,7 @@ def load_array(path: Path) -> NDArray[np.float32]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["add", "log"])
+    parser.add_argument("operation", choices=["add", "log", "sum"])
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--other", type=Path, help="second vector for add")
     parser.add_argument("--output", type=Path, required=True, help="new .npy file")
@@ -55,12 +55,12 @@ def main() -> int:
     )
     args = parser.parse_args()
     if (args.operation == "add") != (args.other is not None):
-        parser.error("add requires --other; log does not accept --other")
+        parser.error("only add accepts and requires --other")
     # Set the backend before importing numba. Never silently fall back from GPU.
     os.environ["NUMBA_ENABLE_CUDASIM"] = "1" if args.simulate else "0"
     from numba import cuda
 
-    from .kernels import add_arrays, log_contrast
+    from .kernels import add_arrays, log_contrast, sum_vector
 
     try:
         if not cuda.is_available():
@@ -70,11 +70,13 @@ def main() -> int:
         if args.output.exists():
             raise ValueError("output already exists")
         data = load_array(args.input)
-        result = (
-            add_arrays(data, load_array(args.other))
-            if args.operation == "add"
-            else log_contrast(data, args.gain)
-        )
+        result: NDArray[np.float32] | NDArray[np.float64]
+        if args.operation == "sum":
+            result = sum_vector(data)
+        elif args.operation == "add":
+            result = add_arrays(data, load_array(args.other))
+        else:
+            result = log_contrast(data, args.gain)
         with args.output.open("xb") as stream:
             np.save(stream, result, allow_pickle=False)
     except (OSError, EOFError, ValueError, TypeError) as exc:

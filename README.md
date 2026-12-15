@@ -66,3 +66,12 @@ CI runs the simulator on Windows/Linux with Python 3.12 and 3.14.
 
 [Multiply two rectangular matrices](python/matmul/README.md) on a CUDA GPU
 or in the CPU simulator. Try dimensions that cross a tile boundary.
+
+## Shared-memory reduction
+
+Run `cuda-examples sum --simulate --input vector.npy --output total.npy`
+on a finite float32 vector. Omit `--simulate` for CUDA. Read the sum with
+`np.load("total.npy")[0]`. The output has one float64 element, zero for
+an empty vector. Blocks of 64 lanes accumulate grid-stride subtotals and
+reduce them in shared memory. Further passes combine the partials on the
+device. Floating-point order can differ from a serial sum.

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from cuda_examples.kernels import add_arrays, log_contrast
+from cuda_examples.kernels import add_arrays, log_contrast, sum_vector
 
 
 @pytest.mark.parametrize("size", [0, 1, 31, 32, 33, 257])
@@ -79,3 +79,22 @@ def test_reversed_singleton_transfer() -> None:
     assert value.strides[0] < 0
     np.testing.assert_array_equal(add_arrays(value, value), [2])
     np.testing.assert_array_equal(log_contrast(value.reshape(1, 1)[:, ::-1]), [[1]])
+
+
+@pytest.mark.parametrize("size", [0, 1, 63, 64, 65, 137])
+def test_sum_partial_blocks_and_second_pass(size: int) -> None:
+    values = np.arange(size, dtype=np.float32)[::-1] - 17
+    result = sum_vector(values[::-1])
+    assert result.dtype == np.float64
+    np.testing.assert_array_equal(result, [values.sum(dtype=np.float64)])
+
+
+def test_sum_invalid_input_and_large_partial() -> None:
+    for invalid in (
+        np.ones((2, 2), dtype=np.float32),
+        np.array([np.nan], dtype=np.float32),
+    ):
+        with pytest.raises(ValueError):
+            sum_vector(invalid)
+    large = np.full(2, np.finfo(np.float32).max, dtype=np.float32)
+    np.testing.assert_array_equal(sum_vector(large), [large.sum(dtype=np.float64)])
