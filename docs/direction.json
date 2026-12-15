@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "66dd7917d036ef609b8a78e9be6e4d300f572faf",
+  "scanned_at": "2026-12-09",
+  "coverage": ["all tracked files", "commit history", "open and closed PRs", "issues", "CI inventory", "Numba CUDA upstream documentation"],
+  "findings": [{
+    "finding": "The repository has four historical notebooks, with floating install cells and no repeatable execution suite or CI.",
+    "source_event_date": "2023-03-19",
+    "citations": ["python/notebooks/CUDA_by_Numba_Examples_Part_1_of_4.ipynb", "https://nvidia.github.io/numba-cuda/user/installation.html", "https://nvidia.github.io/numba-cuda/user/simulator.html"],
+    "confidence": "high",
+    "relevance": "Learners need a supported, independently verified path through the examples.",
+    "direction_alignment": "Preserve the CUDA learning domain and existing notebooks while making part-one algorithms executable.",
+    "opportunity_or_risk": "Modern NVIDIA numba-cuda supplies the maintained target; simulator-only results do not prove GPU compilation.",
+    "engineering_cost": "Two numerical kernels, file CLI, locked environment, simulator and GPU tests.",
+    "disposition": "implement",
+    "roadmap_delta": "Establish a verified part-one path before modernizing later reduction/shared-memory examples.",
+    "verification_needed": "Independent NumPy references, non-multiple dimensions, empty/strided inputs, invalid data, CLI round-trip, actual device execution."
+  }],
+  "overall_recommendation": "Deliver reproducible vector addition and log-image contrast with simulator CI and explicit GPU verification.",
+  "evidence_gaps": ["Historical notebooks remain unqualified.", "Hosted CI has no GPU; it cannot establish GPU performance.", "Repository-wide licensing has not been selected."]
+}

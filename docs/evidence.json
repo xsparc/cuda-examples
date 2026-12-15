@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "project": "cuda-examples",
+  "reviewed": "2026-12-09",
+  "review_due": "2027-03-09",
+  "approval": "conversation:2026-12-09-complete-portfolio-development",
+  "requirement": "Run part-one CUDA algorithms on real array files with numerical regression coverage and reproducible dependencies.",
+  "references": ["README.md", "docs/runnable-examples.md", "docs/direction.json", "src/cuda_examples/kernels.py", "src/cuda_examples/cli.py", "tests/test_kernels.py", "tests/test_cli.py", "uv.lock", ".github/workflows/ci.yml"]
+}
