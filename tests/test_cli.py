@@ -102,3 +102,14 @@ def test_bounded_npy_loader(tmp_path: Path) -> None:
             )
         with pytest.raises(ValueError, match="bounded"):
             load_array(path)
+
+
+def test_cli_sum(tmp_path: Path) -> None:
+    source, output = tmp_path / "vector.npy", tmp_path / "total.npy"
+    np.save(source, np.arange(70, dtype=np.float32))
+    args = ["sum", "--simulate", "--input", str(source), "--output", str(output)]
+    assert run(*args, "--other", str(source)).returncode == 2
+    assert not output.exists()
+    result = run(*args)
+    assert result.returncode == 0, result.stderr
+    np.testing.assert_array_equal(np.load(output), [2415.0])

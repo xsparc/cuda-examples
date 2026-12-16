@@ -4,7 +4,7 @@ import math
 from typing import no_type_check
 
 import numpy as np
-from numba import cuda
+from numba import cuda, float64
 from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float32]
@@ -75,3 +75,39 @@ def log_contrast(image: FloatArray, gain: float = 1.0) -> FloatArray:
     blocks = ((image.shape[1] + 7) // 8, (image.shape[0] + 7) // 8)
     _log_contrast[blocks, (8, 8)](device_image, np.float32(gain), output)
     return output.copy_to_host()
+
+
+@cuda.jit
+@no_type_check
+def _sum_blocks(values, partials):
+    scratch = cuda.shared.array(64, dtype=float64)
+    lane = cuda.threadIdx.x
+    total = 0.0
+    for i in range(cuda.grid(1), values.size, cuda.gridsize(1)):
+        total += values[i]
+    # Even idle lanes must reach every barrier on the final partial block.
+    scratch[lane] = total
+    cuda.syncthreads()
+    stride = 32
+    while stride:
+        if lane < stride:
+            scratch[lane] += scratch[lane + stride]
+        cuda.syncthreads()
+        stride //= 2
+    if lane == 0:
+        partials[cuda.blockIdx.x] = scratch[0]
+
+
+def sum_vector(values: FloatArray) -> NDArray[np.float64]:
+    """Reduce a float32 vector to a one-element float64 array on the device."""
+    data = _input(values, 1)
+    if not data.size:
+        return np.zeros(1, dtype=np.float64)
+    current = cuda.to_device(data)
+    while True:
+        blocks = min(256, (current.size + 63) // 64)
+        partials = cuda.device_array(blocks, dtype=np.float64)
+        _sum_blocks[blocks, 64](current, partials)
+        if blocks == 1:
+            return partials.copy_to_host()
+        current = partials

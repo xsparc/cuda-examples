@@ -50,9 +50,9 @@ Direction sources, checked 9 December 2026:
 - [CUDA simulator documentation](https://nvidia.github.io/numba-cuda/user/simulator.html)
   explains how to select simulation and why it does not substitute for GPU checks.
 
-Next candidates are a tested shared-memory reduction from part two and deliberate
-kernel timing that separates compilation, transfers, and device execution. Neither
-is included in the current milestone. The repository currently has no license file;
+The sum lab now exercises a two-level shared-memory reduction with a
+bounded grid and neutral values for idle lanes. Simulator tests cover tails,
+invalid inputs and multi-block sums. Hardware timing remains separate. The repository currently has no license file;
 choosing redistribution terms remains an owner decision.
 
 ## Input limits
