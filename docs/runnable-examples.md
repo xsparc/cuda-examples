@@ -62,3 +62,12 @@ with at most 16,777,216 elements and no larger individual dimension.
 The loader checks the header against the exact byte count before a CUDA
 transfer. It preserves Fortran order and refuses trailing data and archives.
 The kernels pack even reversed one-element views into positive-stride storage.
+
+## Histogram contention
+
+Each 64-thread block initializes 16 shared counters, synchronizes, and scatters
+pixel votes using atomic addition. A second barrier precedes the global merge.
+This limits global updates to 16 per block even on a single-color image.
+The host bounds the total pixel count to prevent int32 overflow. Simulator
+tests compare boundaries and repeated pixels against NumPy. GPU throughput
+and hardware execution remain separate measurements.

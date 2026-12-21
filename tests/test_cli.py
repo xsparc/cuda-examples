@@ -113,3 +113,17 @@ def test_cli_sum(tmp_path: Path) -> None:
     result = run(*args)
     assert result.returncode == 0, result.stderr
     np.testing.assert_array_equal(np.load(output), [2415.0])
+
+
+def test_cli_histogram(tmp_path: Path) -> None:
+    source, output = tmp_path / "image.npy", tmp_path / "bins.npy"
+    args = ["histogram", "--simulate", "--input", str(source), "--output", str(output)]
+    np.save(source, np.zeros(4, dtype=np.float32))
+    assert run(*args).returncode == 2
+    assert not output.exists()
+    np.save(source, np.array([[0, 0.5, 1]], dtype=np.float32))
+    result = run(*args)
+    assert result.returncode == 0, result.stderr
+    expected = np.zeros(16, dtype=np.int32)
+    expected[[0, 8, 15]] = 1
+    np.testing.assert_array_equal(np.load(output), expected)

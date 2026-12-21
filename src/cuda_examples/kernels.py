@@ -4,7 +4,7 @@ import math
 from typing import no_type_check
 
 import numpy as np
-from numba import cuda, float64
+from numba import cuda, float64, int32
 from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float32]
@@ -111,3 +111,35 @@ def sum_vector(values: FloatArray) -> NDArray[np.float64]:
         if blocks == 1:
             return partials.copy_to_host()
         current = partials
+
+
+@cuda.jit
+@no_type_check
+def _histogram(pixels, counts):
+    bins = cuda.shared.array(16, dtype=int32)
+    lane = cuda.threadIdx.x
+    if lane < 16:
+        bins[lane] = 0
+    cuda.syncthreads()
+    for i in range(cuda.grid(1), pixels.size, cuda.gridsize(1)):
+        bucket = min(15, int(pixels[i] * 16))
+        cuda.atomic.add(bins, bucket, 1)
+    cuda.syncthreads()
+    if lane < 16 and bins[lane]:
+        cuda.atomic.add(counts, lane, bins[lane])
+
+
+def histogram(image: FloatArray) -> NDArray[np.int32]:
+    """Count normalized image intensities in 16 equal bins, including 1 in the last."""
+    if isinstance(image, np.ndarray) and image.size > np.iinfo(np.int32).max:
+        raise ValueError("image exceeds histogram counter capacity")
+    pixels = _input(image, 2).reshape(-1)
+    if np.any(pixels < 0) or np.any(pixels > 1):
+        raise ValueError("histogram expects normalized pixels")
+    counts = np.zeros(16, dtype=np.int32)
+    if not pixels.size:
+        return counts
+    output = cuda.to_device(counts)
+    blocks = min(256, (pixels.size + 63) // 64)
+    _histogram[blocks, 64](cuda.to_device(pixels), output)
+    return output.copy_to_host()

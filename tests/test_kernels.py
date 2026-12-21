@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from cuda_examples.kernels import add_arrays, log_contrast, sum_vector
+from cuda_examples.kernels import add_arrays, histogram, log_contrast, sum_vector
 
 
 @pytest.mark.parametrize("size", [0, 1, 31, 32, 33, 257])
@@ -98,3 +98,21 @@ def test_sum_invalid_input_and_large_partial() -> None:
             sum_vector(invalid)
     large = np.full(2, np.finfo(np.float32).max, dtype=np.float32)
     np.testing.assert_array_equal(sum_vector(large), [large.sum(dtype=np.float64)])
+
+
+def test_histogram_edges_contention_and_noncontiguous_pixels() -> None:
+    edges = np.linspace(0, 1, 17, dtype=np.float32)
+    for image in (
+        edges[None, ::-1],
+        np.full((7, 23), 0.5, dtype=np.float32),
+        np.zeros((0, 3), dtype=np.float32),
+    ):
+        before = image.copy()
+        counts = histogram(image)
+        expected, _ = np.histogram(image, bins=16, range=(0, 1))
+        np.testing.assert_array_equal(counts, expected)
+        assert counts.dtype == np.int32 and int(counts.sum()) == image.size
+        np.testing.assert_array_equal(image, before)
+    for bad in (-0.01, 1.1, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            histogram(np.array([[bad]], dtype=np.float32))
