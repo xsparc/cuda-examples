@@ -75,3 +75,11 @@ on a finite float32 vector. Omit `--simulate` for CUDA. Read the sum with
 an empty vector. Blocks of 64 lanes accumulate grid-stride subtotals and
 reduce them in shared memory. Further passes combine the partials on the
 device. Floating-point order can differ from a serial sum.
+
+## Image histogram
+
+Run `cuda-examples histogram --simulate --input image.npy --output bins.npy`
+on a normalized two-dimensional float32 image. The 16 int32 counts span
+[0, 1] in steps of 1/16. Interior boundaries enter the higher bin and
+1 enters the last bin. Empty images produce 16 zeros. Compare the result
+with numpy.histogram using bins=16 and range=(0, 1).
