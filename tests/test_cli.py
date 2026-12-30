@@ -127,3 +127,17 @@ def test_cli_histogram(tmp_path: Path) -> None:
     expected = np.zeros(16, dtype=np.int32)
     expected[[0, 8, 15]] = 1
     np.testing.assert_array_equal(np.load(output), expected)
+
+
+def test_transpose_file_roundtrip(tmp_path: Path) -> None:
+    source, output = tmp_path / "in.npy", tmp_path / "out.npy"
+    args = ["transpose", "--simulate", "--input", str(source), "--output", str(output)]
+    np.save(source, np.ones(2, dtype=np.float32))
+    assert run(*args).returncode == 2
+    assert not output.exists()
+    image = np.asfortranarray(np.arange(34, dtype=np.float32).reshape(2, 17))
+    np.save(source, image)
+    result = run(*args)
+    assert result.returncode == 0, result.stderr
+    np.testing.assert_array_equal(np.load(output), image.T)
+    assert run(*args).returncode == 2

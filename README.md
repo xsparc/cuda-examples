@@ -83,3 +83,9 @@ on a normalized two-dimensional float32 image. The 16 int32 counts span
 [0, 1] in steps of 1/16. Interior boundaries enter the higher bin and
 1 enters the last bin. Empty images produce 16 zeros. Compare the result
 with numpy.histogram using bins=16 and range=(0, 1).
+
+## Tiled transpose
+
+Run `python -m cuda_examples transpose --simulate --input image.npy --output transposed.npy`.
+A finite float32 matrix of height H and width W becomes a contiguous W by H
+array with the axes exchanged. Use a new output path. Omit `--simulate` for CUDA.

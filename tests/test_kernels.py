@@ -1,7 +1,13 @@
 import numpy as np
 import pytest
 
-from cuda_examples.kernels import add_arrays, histogram, log_contrast, sum_vector
+from cuda_examples.kernels import (
+    add_arrays,
+    histogram,
+    log_contrast,
+    sum_vector,
+    transpose_image,
+)
 
 
 @pytest.mark.parametrize("size", [0, 1, 31, 32, 33, 257])
@@ -116,3 +122,19 @@ def test_histogram_edges_contention_and_noncontiguous_pixels() -> None:
     for bad in (-0.01, 1.1, np.nan, np.inf):
         with pytest.raises(ValueError):
             histogram(np.array([[bad]], dtype=np.float32))
+
+
+@pytest.mark.parametrize("shape", [(0, 9), (7, 0), (1, 1), (16, 16), (17, 19)])
+def test_transpose_strided_tiles(shape: tuple[int, int]) -> None:
+    image = np.arange(shape[0] * shape[1], dtype=np.float32).reshape(shape)[:, ::-1]
+    expected = image.T.copy()
+    result = transpose_image(image)
+    assert result.flags.c_contiguous
+    assert result.dtype == image.dtype
+    np.testing.assert_array_equal(result, expected)
+    assert not np.shares_memory(result, image)
+
+
+def test_transpose_rejects_nonfinite_pixels() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        transpose_image(np.array([[np.inf]], dtype=np.float32))
