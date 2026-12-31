@@ -45,7 +45,9 @@ def load_array(path: Path) -> NDArray[np.float32]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["add", "log", "sum", "histogram"])
+    parser.add_argument(
+        "operation", choices=["add", "log", "sum", "histogram", "transpose"]
+    )
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--other", type=Path, help="second vector for add")
     parser.add_argument("--output", type=Path, required=True, help="new .npy file")
@@ -60,7 +62,13 @@ def main() -> int:
     os.environ["NUMBA_ENABLE_CUDASIM"] = "1" if args.simulate else "0"
     from numba import cuda
 
-    from .kernels import add_arrays, histogram, log_contrast, sum_vector
+    from .kernels import (
+        add_arrays,
+        histogram,
+        log_contrast,
+        sum_vector,
+        transpose_image,
+    )
 
     try:
         if not cuda.is_available():
@@ -71,7 +79,9 @@ def main() -> int:
             raise ValueError("output already exists")
         data = load_array(args.input)
         result: NDArray[np.float32] | NDArray[np.float64] | NDArray[np.int32]
-        if args.operation == "histogram":
+        if args.operation == "transpose":
+            result = transpose_image(data)
+        elif args.operation == "histogram":
             result = histogram(data)
         elif args.operation == "sum":
             result = sum_vector(data)

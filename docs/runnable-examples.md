@@ -71,3 +71,11 @@ This limits global updates to 16 per block even on a single-color image.
 The host bounds the total pixel count to prevent int32 overflow. Simulator
 tests compare boundaries and repeated pixels against NumPy. GPU throughput
 and hardware execution remain separate measurements.
+
+## Transpose through shared memory
+
+A 16 by 16 block loads neighboring columns into a tile with a padded pitch of
+17 floats. After the barrier each lane reads the exchanged tile coordinates
+and writes along an output row. Tail lanes participate in both barriers.
+The second barrier protects tiles reused by the same block. Compare against
+`image.T.copy()` on rectangular and partial tiles before timing real hardware.

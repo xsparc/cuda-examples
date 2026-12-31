@@ -4,7 +4,7 @@ import math
 from typing import no_type_check
 
 import numpy as np
-from numba import cuda, float64, int32
+from numba import cuda, float32, float64, int32
 from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float32]
@@ -143,3 +143,34 @@ def histogram(image: FloatArray) -> NDArray[np.int32]:
     blocks = min(256, (pixels.size + 63) // 64)
     _histogram[blocks, 64](cuda.to_device(pixels), output)
     return output.copy_to_host()
+
+
+@cuda.jit
+@no_type_check
+def _transpose(image, output):
+    tile = cuda.shared.array((16, 17), dtype=float32)
+    x, y = cuda.threadIdx.x, cuda.threadIdx.y
+    # Grid-stride over tiles so a very tall image also fits the grid.
+    across = (image.shape[1] + 15) // 16
+    tiles = ((image.shape[0] + 15) // 16) * across
+    for index in range(cuda.blockIdx.x, tiles, cuda.gridDim.x):
+        row, col = (index // across) * 16, (index % across) * 16
+        if row + y < image.shape[0] and col + x < image.shape[1]:
+            tile[y, x] = image[row + y, col + x]
+        cuda.syncthreads()
+        if col + y < image.shape[1] and row + x < image.shape[0]:
+            output[col + y, row + x] = tile[x, y]
+        cuda.syncthreads()
+
+
+def transpose_image(image: FloatArray) -> FloatArray:
+    """Materialize a transposed float32 image through padded shared tiles."""
+    data = _input(image, 2)
+    rows, cols = data.shape
+    result = np.empty((cols, rows), dtype=np.float32)
+    if data.size:
+        device_result = cuda.device_array_like(result)
+        tiles = ((rows + 15) // 16) * ((cols + 15) // 16)
+        _transpose[min(tiles, 4096), (16, 16)](cuda.to_device(data), device_result)
+        device_result.copy_to_host(result)
+    return result
